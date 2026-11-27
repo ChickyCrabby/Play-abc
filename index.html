@@ -88,9 +88,28 @@ body{margin:0;height:100%;background:var(--bg);font-family:"Nunito",ui-rounded,"
 .btn.y{background:linear-gradient(#ffeb94,var(--yel2));color:var(--ink);box-shadow:0 6px 0 #d9ad32,inset 0 3px 0 #fff8;text-shadow:none}
 .bar{flex-wrap:wrap;justify-content:center}#match .btn{padding:12px 22px}#match .bar{gap:10px}
 .msg{font-size:.3em;color:var(--ink);margin-top:.4em;line-height:1.2}.lv{font-size:15px;color:var(--ink);margin-right:6px;align-self:center}
+button{-webkit-appearance:none;appearance:none}
+button:focus-visible{outline:4px solid #2f7de1;outline-offset:3px}
+button.card{border:0;font:inherit;color:inherit;width:100%;text-align:center}
+button.cloud{border:0;font-family:inherit;font-weight:900;color:var(--ink);cursor:pointer}
+.word{display:block}
+.slot{display:flex;flex-direction:column;gap:6px;min-height:0}
+.slot .card{flex:1;min-height:0}
+.cards.two .card{flex-direction:column;padding:10px}
+.cards.two .stage{flex:1 1 auto;height:auto;min-height:0}
+.say{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;visibility:hidden}
+.slot.ok .say,.slot.bad .say{visibility:visible}
+.sent{background:linear-gradient(#ffeb94,var(--yel2));color:var(--ink);padding:6px 16px;border-radius:30px;box-shadow:0 4px 0 #d9ad32,inset 0 2px 0 #fff8;font-size:clamp(18px,3vmin,30px);line-height:1.15;text-align:center}
+.slot.bad .sent{background:linear-gradient(#ffb3a6,#f58a7a);color:#fff;box-shadow:0 4px 0 #c9503c}
+.slot.bad .spk{display:none}
+.hl2{color:var(--red)}
+.spk{width:48px;height:48px;flex:none;border-radius:50%;border:0;background:linear-gradient(#ffeb94,var(--yel2));box-shadow:0 4px 0 #d9ad32,inset 0 2px 0 #fff8;font-size:22px;cursor:pointer;touch-action:manipulation;color:var(--ink)}
+#mbig{cursor:default;gap:.3em .4em}
+.q{margin:2px 0 4px;font-size:clamp(18px,3.4vmin,30px);text-align:center;line-height:1.2;max-width:92%}.q b{color:var(--red);font-size:1.25em}
+#match .head{min-height:0}#vtest{overflow-y:auto}
 </style></head><body>
 <div class="frame">
-<button class="mute" id="mute" aria-label="music">🔊</button>
+<button class="mute" id="mute" aria-label="Background music on or off">🎵</button>
 <div class="view" id="welcome"><div class="wbear" id="wbear"></div><div class="cloud wc"><small>Welcome to</small><br><span class="p">Play</span> <span class="a">ABC</span></div><div class="wbtns"><button class="btn r start" id="start">Learn ABC</button><button class="btn g start" id="wmatch">Play &amp; Match</button></div></div>
 <div class="view" id="home">
  <div class="head">
@@ -101,9 +120,10 @@ body{margin:0;height:100%;background:var(--bg);font-family:"Nunito",ui-rounded,"
  <div class="grid" id="grid"></div>
  <button class="btn r pm" id="pm">Play &amp; Match</button>
 </div>
-<div class="view" id="match"><div class="head"><div class="cloud" id="mbig"></div></div><div class="prog" id="mprog"></div><div class="cards two" id="mcards"></div><div class="bar"><button class="btn g" id="mHome">Home</button><button class="btn r" id="mNext">Next →</button><button class="btn y" id="mLevel" style="display:none"></button></div></div>
+<div class="view" id="match"><div class="head"><div class="cloud" id="mbig"></div></div><p class="q" id="mq"></p><div class="prog" id="mprog"></div><div class="cards two" id="mcards"></div><div class="bar"><button class="btn g" id="mHome">Home</button><button class="btn r" id="mNext">Next →</button><button class="btn y" id="mLevel" style="display:none"></button></div></div>
+<div class="view" id="vtest"></div>
 <div class="view" id="learn">
- <div class="head"><div class="cloud" id="big"></div></div>
+ <div class="head"><button type="button" class="cloud" id="big"></button></div>
  <div class="cards" id="cards"></div>
  <div class="bar"><button class="btn g" id="toHome">A-Z</button><button class="btn r" id="next"></button></div>
 </div>
@@ -131,51 +151,66 @@ function startMusic(){ac();if(tm)return;nt=AC.currentTime+.1;tm=setInterval(sche
 function stopMusic(){clearInterval(tm);tm=null}
 function pop(){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),e=AC.createGain();o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(900,t+.08);e.gain.setValueAtTime(.2,t);e.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(e);e.connect(AC.destination);o.start(t);o.stop(t+.13)}
 const VOICE={rate:.82,pitch:1.7};
-const PREF=["Samantha","Karen","Tessa","Moira","Fiona","Aria","Jenny","Zira","Google US English","Female"];
-function voice(){const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));for(const p of PREF){const f=v.find(x=>x.name.includes(p));if(f)return f}return v.find(x=>x.lang==="en-US")||v[0]||null}
-function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=VOICE.rate;u.pitch=VOICE.pitch;u.voice=voice();u.onstart=()=>duck(true);u.onend=u.onerror=()=>setTimeout(()=>{if(!speechSynthesis.speaking)duck(false)},80);speechSynthesis.speak(u)}catch(e){}}
-function play(card,d){stopAll();speak(d.say);const img=card.querySelector("img"),st=card.querySelector(".stage");void img.offsetWidth;img.style.animation=`m-${d.motion} 2s ease-in-out both`;
+/* British English (en-GB) only. Letter NAMES are spoken from LS (respelled as words, so the engine never reads "A a" or guesses). Fix any letter that sounds wrong here. */
+const LS={A:"ay",B:"bee",C:"see",D:"dee",E:"ee",F:"eff",G:"jee",H:"aitch",I:"eye",J:"jay",K:"kay",L:"ell",M:"em",N:"en",O:"oh",P:"pee",Q:"cue",R:"are",S:"ess",T:"tee",U:"you",V:"vee",W:"double you",X:"ex",Y:"why",Z:"zed"};
+const PREF=["Kate","Serena","Stephanie","Martha","Google UK English Female","Daniel","Oliver","Arthur"];
+const isGB=v=>/^en[-_]gb$/i.test(v.lang);
+function voice(){const all=speechSynthesis.getVoices(),gb=all.filter(isGB);for(const p of PREF){const f=gb.find(x=>x.name.includes(p));if(f)return f}return gb[0]||all.find(v=>/^en/i.test(v.lang))||null}
+function speak(t){try{(window.__said=window.__said||[]).push(t);speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-GB";u.rate=VOICE.rate;u.pitch=VOICE.pitch;u.voice=voice();u.onstart=()=>duck(true);u.onend=u.onerror=()=>setTimeout(()=>{if(!speechSynthesis.speaking)duck(false)},80);speechSynthesis.speak(u)}catch(e){}}
+const speakLetter=l=>speak(LS[l]);
+function play(card,d,txt){stopAll();speak(txt||d.say);const img=card.querySelector("img"),st=card.querySelector(".stage");void img.offsetWidth;img.style.animation=`m-${d.motion} 2s ease-in-out both`;
  if(d.fx)for(let i=0;i<5;i++){const s=document.createElement("span");s.className="fx";s.textContent=d.fx;s.style.left=(15+Math.random()*60)+"%";s.style.top=(30+Math.random()*40)+"%";s.style.animationDelay=(i*.18)+"s";st.appendChild(s)}
  timers.push(setTimeout(()=>{img.style.animation="none";st.querySelectorAll(".fx").forEach(e=>e.remove())},2100))}
 $("grid").innerHTML=L.map(l=>`<button class="key" data-l="${l}">${l}</button>`).join("");
 $("grid").onclick=e=>{const b=e.target.closest(".key");if(b)location.hash=b.dataset.l};
 $("toHome").onclick=()=>{location.hash=""};
 function route(){stopAll();const l=location.hash.slice(1).toUpperCase();
- $("match").classList.remove("on");setTune(l==="MATCH"?"play":"learn");if(l==="MATCH"){started=true;["welcome","home","learn"].forEach(v=>$(v).classList.remove("on"));$("match").classList.add("on");LV=0;startMatch();return}
+ $("match").classList.remove("on");$("vtest").classList.remove("on");setTune(l==="MATCH"?"play":"learn");if(l==="VOICE"){started=true;["welcome","home","learn","match"].forEach(v=>$(v).classList.remove("on"));vtest();$("vtest").classList.add("on");return}
+ if(l==="MATCH"){started=true;["welcome","home","learn"].forEach(v=>$(v).classList.remove("on"));$("match").classList.add("on");LV=0;startMatch();return}
  if(!DATA[l]){$("welcome").classList.toggle("on",!started);$("home").classList.toggle("on",started);$("learn").classList.remove("on");return}started=true;
  $("home").classList.remove("on");$("welcome").classList.remove("on");$("learn").classList.add("on");
- $("big").innerHTML=`<b>${l}</b> <b style="color:var(--red)">${l.toLowerCase()}</b>`;
+ $("big").innerHTML=`<b>${l}</b> <b style="color:var(--red)">${l.toLowerCase()}</b>`;$("big").setAttribute("aria-label","Letter "+l+". Tap to hear it.");$("big").onclick=()=>speakLetter(l);
  const c=$("cards");c.innerHTML="";
- DATA[l].forEach(d=>{const k=document.createElement("div");k.className="card";k.innerHTML=`<div class="stage"><img alt="${d.word}" src="${d.img}"></div><div class="word">${d.word}</div>`;k.onclick=()=>play(k,d);c.appendChild(k)});
+ DATA[l].forEach(d=>{const k=document.createElement("button");k.type="button";k.className="card";k.setAttribute("aria-label",d.word);k.innerHTML=`<span class="stage"><img alt="" src="${d.img}"></span><span class="word">${d.word}</span>`;k.onclick=()=>play(k,d);c.appendChild(k)});
  const i=L.indexOf(l),n=L[i+1],b=$("next");
- b.textContent=n?`${n} ${n.toLowerCase()} →`:"🏠 Play ABC";b.onclick=()=>{location.hash=n||""}}
+ b.textContent=n?`${n} ${n.toLowerCase()} →`:"🏠 Play ABC";b.onclick=()=>{location.hash=n||""};speakLetter(l)}
 /* ---- Play & Match: see the letter, find the picture. Pool = letters below (add more letters later) ---- */
 const LEVELS=["ABC","DEF","GHI","JKL","MNO","PQR","STU","VWX","YZ"],ROUNDS=5;let LV=0,POOL=[],M={};
 const sh=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const LS={A:"ay",B:"bee",C:"see",D:"dee",E:"ee",F:"eff",G:"jee",H:"aitch",I:"eye",J:"jay",K:"kay",L:"ell",M:"em",N:"en",O:"oh",P:"pee",Q:"cue",R:"are",S:"ess",T:"tee",U:"you",V:"vee",W:"double you",X:"ex",Y:"why",Z:"zee"};
-$("mbig").onclick=()=>{if(M.end||!M.q)return;try{speechSynthesis.cancel()}catch(e){}speak(`Which one is ${LS[M.q[M.i].l]}?`)};
+const sentence=(l,d)=>`${LS[l]} is for ${d.say}`;
+const qSay=l=>`Find a picture that starts with ${LS[l]}`;
+function readQ(){if(M.end||!M.q)return;speak(qSay(M.q[M.i].l))}
 function startMatch(){POOL=[...LEVELS[LV]];let ls=sh(POOL);while(ls.length<ROUNDS)ls=ls.concat(sh(POOL));ls=ls.slice(0,ROUNDS);const used={};
  M={i:0,ok:false,q:ls.map(l=>{const c=sh(DATA[l].filter(d=>!used[d.word]))[0]||sh(DATA[l])[0];used[c.word]=1;const o=sh(POOL.filter(x=>x!==l))[0];return{l,c,w:sh(DATA[o])[0]}})};showQ()}
 function dots(n){$("mprog").innerHTML='<span class="lv">Level '+(LV+1)+'</span>'+M.q.map((_,k)=>`<i class="${k<n?"on":""}"></i>`).join("")}
-function showQ(){stopAll();const q=M.q[M.i];M.ok=false;$("mbig").innerHTML=`<small>Which one is</small> <span class="hl">${q.l}</span><small>?</small>`;dots(M.i);speak(`Which one is ${LS[q.l]}?`);
+function showQ(){stopAll();const q=M.q[M.i];M.ok=false;
+ $("mbig").innerHTML=`<span class="hl">${q.l}</span><button type="button" class="spk" id="mSpk" aria-label="Read the question aloud">🔊</button>`;$("mSpk").onclick=readQ;
+ $("mq").innerHTML=`Find a picture that starts with <b>${q.l}</b>.`;dots(M.i);speak(qSay(q.l));
  const c=$("mcards");c.className="cards two";c.innerHTML="";
- sh([q.c,q.w]).forEach(d=>{const k=document.createElement("div");k.className="card";k.innerHTML=`<div class="stage"><img alt="" src="${d.img}"></div><div class="word">${d.word}</div>`;k.onclick=()=>pick(k,d,q);c.appendChild(k)});
+ sh([q.c,q.w]).forEach(d=>{const s=document.createElement("div");s.className="slot";
+  s.innerHTML=`<button type="button" class="card" aria-label="${d.word}"><span class="stage"><img alt="" src="${d.img}"></span></button><div class="say" role="status" aria-live="polite"><span class="sent"></span><button type="button" class="spk" aria-label="Hear it again">🔊</button></div>`;
+  const k=s.firstChild;k.onclick=()=>pick(s,k,d,q);s.querySelector(".spk").onclick=()=>play(k,q.c,sentence(q.l,q.c));c.appendChild(s)});
  $("mLevel").style.display="none";$("mNext").style.visibility="hidden";$("mNext").textContent="Next →";$("mHome").textContent="Home";
  $("mHome").onclick=()=>{pop();location.hash=""};$("mNext").onclick=()=>{pop();M.i++;M.i<ROUNDS?showQ():endMatch()}}
 function wrong(){ac();const t=AC.currentTime;[[330,0],[247,.17]].forEach(([f,d])=>{const o=AC.createOscillator(),e=AC.createGain();o.type="triangle";o.frequency.value=f;e.gain.setValueAtTime(.0001,t+d);e.gain.exponentialRampToValueAtTime(.3,t+d+.02);e.gain.exponentialRampToValueAtTime(.001,t+d+.28);o.connect(e);e.connect(AC.destination);o.start(t+d);o.stop(t+d+.32)})}
-function pick(k,d,q){if(musicOn&&!tm)startMusic();if(M.ok){if(d===q.c)play(k,d);return}
- if(d===q.c){M.ok=true;k.classList.add("ok");dots(M.i+1);$("mNext").style.visibility="visible";play(k,d)}
- else{q.bad=1;wrong();k.classList.remove("nope");void k.offsetWidth;k.classList.add("nope")}}
-function endMatch(){stopAll();M.end=true;const n=M.q.filter(x=>!x.bad).length,L=POOL.join("");$("mbig").innerHTML="<b>Good job!</b>";dots(ROUNDS);const c=$("mcards");c.className="end";c.innerHTML=`<div><div>${"⭐".repeat(n)}<span style="opacity:.22;filter:grayscale(1)">${"⭐".repeat(ROUNDS-n)}</span></div><div class="msg">${n===ROUNDS?`Now you know ${L}!`:"Try again for 5 stars!"}</div></div>`;
+function pick(s,k,d,q){if(musicOn&&!tm)startMusic();
+ if(M.ok){if(d===q.c)play(k,d,sentence(q.l,d));return}
+ if(d===q.c){M.ok=true;document.querySelectorAll("#mcards .slot").forEach(x=>x.classList.remove("bad"));k.classList.add("ok");s.classList.add("ok");s.querySelector(".sent").innerHTML=`<span class="hl2">${q.l}</span> is for ${d.word}`;dots(M.i+1);$("mNext").style.visibility="visible";play(k,d,sentence(q.l,d))}
+ else{q.bad=1;wrong();s.classList.add("bad");s.querySelector(".sent").textContent="Try again!";k.classList.remove("nope");void k.offsetWidth;k.classList.add("nope")}}
+function endMatch(){stopAll();M.end=true;$("mq").textContent="";const n=M.q.filter(x=>!x.bad).length,L=POOL.join("");$("mbig").innerHTML="<b>Good job!</b>";dots(ROUNDS);const c=$("mcards");c.className="end";c.innerHTML=`<div><div>${"⭐".repeat(n)}<span style="opacity:.22;filter:grayscale(1)">${"⭐".repeat(ROUNDS-n)}</span></div><div class="msg">${n===ROUNDS?`Now you know ${L}!`:"Try again for 5 stars!"}</div></div>`;
  $("mNext").style.visibility="visible";$("mNext").textContent="Play Again";$("mNext").onclick=()=>{pop();startMatch()};
  if(LV<LEVELS.length-1){const lv=$("mLevel");lv.style.display="";lv.textContent=LEVELS[LV+1]+" →";lv.onclick=()=>{pop();LV++;startMatch()}}
  speak(n===ROUNDS?"Good job! Now you know "+POOL.map(x=>LS[x]).join(", ")+"!":"Good job! Let's try again!")}
 $("pm").onclick=()=>{pop();location.hash="match"};
 $("wbear").innerHTML=[...document.querySelectorAll("#home .head svg")].map(s=>s.outerHTML).join("");
-$("start").onclick=()=>{ac();started=true;if(musicOn)startMusic();pop();route();speak("Welcome to Play ABC!")};
+$("start").onclick=()=>{ac();started=true;if(musicOn)startMusic();pop();route();speak("Welcome to Play, "+["A","B","C"].map(x=>LS[x]).join(", ")+"!")};
 $("wmatch").onclick=()=>{ac();started=true;if(musicOn)startMusic();pop();location.hash="match"};
-$("mute").onclick=()=>{ac();musicOn=!musicOn;$("mute").textContent=musicOn?"🔊":"🔇";musicOn?startMusic():stopMusic()};
+$("mute").onclick=()=>{ac();musicOn=!musicOn;$("mute").textContent=musicOn?"🎵":"🔇";musicOn?startMusic():stopMusic()};
 $("grid").addEventListener("click",pop);$("toHome").addEventListener("click",pop);$("next").addEventListener("click",pop);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopMusic();else if(musicOn&&started&&AC)startMusic()});
+function vtest(){const v=voice();$("vtest").innerHTML=`<div class="head"><div class="cloud">Voice check</div></div><p class="q">${v?v.name+" ("+v.lang+")"+(isGB(v)?"":" - NOT en-GB"):"no voice found"}</p><div class="grid">${L.map(l=>`<button type="button" class="key" data-l="${l}">${l}</button>`).join("")}</div><div class="bar" style="margin-top:12px"><button type="button" class="btn y" id="v1">C is for Cake</button><button type="button" class="btn y" id="v2">Find a picture…</button><button type="button" class="btn g" id="vh">Home</button></div>`;
+ $("vtest").querySelector(".grid").onclick=e=>{const b=e.target.closest(".key");if(b)speakLetter(b.dataset.l)};
+ $("v1").onclick=()=>speak(sentence("C",{say:"Cake"}));$("v2").onclick=()=>speak(qSay("C"));$("vh").onclick=()=>{location.hash=""}}
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{};
 window.addEventListener("hashchange",route);route();
 </script></body></html>
