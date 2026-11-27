@@ -107,6 +107,7 @@ button.cloud{border:0;font-family:inherit;font-weight:900;color:var(--ink);curso
 #mbig{cursor:default;gap:.3em .4em}
 .q{margin:2px 0 4px;font-size:clamp(18px,3.4vmin,30px);text-align:center;line-height:1.2;max-width:92%}.q b{color:var(--red);font-size:1.25em}
 #match .head{min-height:0}#vtest{overflow-y:auto}
+.vgrid{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:900px;padding-bottom:16px}.vb{border:0;border-radius:12px;padding:10px 12px;background:var(--yel2);font:inherit;font-size:14px;color:var(--ink);min-height:44px}
 </style></head><body>
 <div class="frame">
 <button class="mute" id="mute" aria-label="Background music on or off">🎵</button>
@@ -153,9 +154,14 @@ function pop(){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),e=AC
 const VOICE={rate:.82,pitch:1.7};
 /* British English (en-GB) only. Letter NAMES are spoken from LS (respelled as words, so the engine never reads "A a" or guesses). Fix any letter that sounds wrong here. */
 const LS={A:"ay",B:"bee",C:"see",D:"dee",E:"ee",F:"eff",G:"jee",H:"aitch",I:"eye",J:"jay",K:"kay",L:"ell",M:"em",N:"en",O:"oh",P:"pee",Q:"cue",R:"are",S:"ess",T:"tee",U:"you",V:"vee",W:"double you",X:"ex",Y:"why",Z:"zed"};
-const PREF=["Kate","Serena","Stephanie","Martha","Google UK English Female","Daniel","Oliver","Arthur"];
+const FEM=["Kate","Serena","Martha","Stephanie","Hazel","Susan","Libby","Sonia","Maisie","Google UK English Female","Female"];
+const isMale=v=>/daniel|oliver|arthur|ryan|george|alfie|thomas|rishi|(^|\W)male/i.test(v.name)&&!/female/i.test(v.name);
 const isGB=v=>/^en[-_]gb$/i.test(v.lang);
-function voice(){const all=speechSynthesis.getVoices(),gb=all.filter(isGB);for(const p of PREF){const f=gb.find(x=>x.name.includes(p));if(f)return f}return gb[0]||all.find(v=>/^en/i.test(v.lang))||null}
+function voice(){const all=speechSynthesis.getVoices();let s=null;try{s=localStorage.getItem("voiceName")}catch(e){}
+ const sv=s&&all.find(v=>v.name===s);if(sv)return sv;
+ const en=all.filter(v=>/^en/i.test(v.lang)&&!isMale(v)),gb=en.filter(isGB);
+ for(const list of [gb,en])for(const p of FEM){const f=list.find(x=>x.name.includes(p));if(f)return f}
+ return gb[0]||en.find(v=>/Samantha/.test(v.name))||en[0]||null}
 function speak(t){try{(window.__said=window.__said||[]).push(t);speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-GB";u.rate=VOICE.rate;u.pitch=VOICE.pitch;u.voice=voice();u.onstart=()=>duck(true);u.onend=u.onerror=()=>setTimeout(()=>{if(!speechSynthesis.speaking)duck(false)},80);speechSynthesis.speak(u)}catch(e){}}
 const speakLetter=l=>speak(LS[l]);
 function play(card,d,txt){stopAll();speak(txt||d.say);const img=card.querySelector("img"),st=card.querySelector(".stage");void img.offsetWidth;img.style.animation=`m-${d.motion} 2s ease-in-out both`;
@@ -208,9 +214,12 @@ $("wmatch").onclick=()=>{ac();started=true;if(musicOn)startMusic();pop();locatio
 $("mute").onclick=()=>{ac();musicOn=!musicOn;$("mute").textContent=musicOn?"🎵":"🔇";musicOn?startMusic():stopMusic()};
 $("grid").addEventListener("click",pop);$("toHome").addEventListener("click",pop);$("next").addEventListener("click",pop);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopMusic();else if(musicOn&&started&&AC)startMusic()});
-function vtest(){const v=voice();$("vtest").innerHTML=`<div class="head"><div class="cloud">Voice check</div></div><p class="q">${v?v.name+" ("+v.lang+")"+(isGB(v)?"":" - NOT en-GB"):"no voice found"}</p><div class="grid">${L.map(l=>`<button type="button" class="key" data-l="${l}">${l}</button>`).join("")}</div><div class="bar" style="margin-top:12px"><button type="button" class="btn y" id="v1">C is for Cake</button><button type="button" class="btn y" id="v2">Find a picture…</button><button type="button" class="btn g" id="vh">Home</button></div>`;
+function vtest(){const all=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)),cur=voice();
+ const nm=v=>v?v.name+" ("+v.lang+")"+(isMale(v)?" - male":"")+(isGB(v)?"":" - not en-GB"):"none found";
+ $("vtest").innerHTML=`<div class="head"><div class="cloud">Voice check</div></div><p class="q" id="vcur">Using: ${nm(cur)}</p><div class="grid">${L.map(l=>`<button type="button" class="key" data-l="${l}">${l}</button>`).join("")}</div><div class="bar" style="margin-top:12px"><button type="button" class="btn y" id="v1">C is for Cake</button><button type="button" class="btn y" id="v2">Find a picture…</button><button type="button" class="btn g" id="vh">Home</button></div><p class="q">Voices on this device - tap one to choose it:</p><div class="vgrid" id="vv">${all.map((v,i)=>`<button type="button" class="vb" data-i="${i}">${nm(v)}</button>`).join("")}</div>`;
  $("vtest").querySelector(".grid").onclick=e=>{const b=e.target.closest(".key");if(b)speakLetter(b.dataset.l)};
+ $("vv").onclick=e=>{const b=e.target.closest(".vb");if(!b)return;const v=all[+b.dataset.i];try{localStorage.setItem("voiceName",v.name)}catch(x){}$("vcur").textContent="Using: "+nm(v);speak(sentence("C",{say:"Cake"}))};
  $("v1").onclick=()=>speak(sentence("C",{say:"Cake"}));$("v2").onclick=()=>speak(qSay("C"));$("vh").onclick=()=>{location.hash=""}}
-if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{};
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{if($("vtest").classList.contains("on"))vtest()};
 window.addEventListener("hashchange",route);route();
 </script></body></html>
