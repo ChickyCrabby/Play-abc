@@ -112,7 +112,7 @@ button.cloud{border:0;font-family:inherit;font-weight:900;color:var(--ink);curso
 .lcloud{font-size:clamp(20px,4.6vmin,38px);padding:8px 24px;text-align:center;line-height:1.2}
 .bigspk{width:clamp(96px,18vmin,150px);height:clamp(96px,18vmin,150px);border-radius:50%;border:0;margin:8px 0 4px;font-size:clamp(44px,9vmin,72px);line-height:1;background:linear-gradient(#ff8b76,var(--red));color:#fff;box-shadow:0 8px 0 #c9503c,inset 0 4px 0 #fff6;cursor:pointer;touch-action:manipulation;animation:pulse 1.8s ease-in-out infinite}
 .cards.two.lt{grid-template-columns:repeat(2,1fr);grid-template-rows:1fr;max-width:760px}
-.lt .spk{display:none}#listen .head{min-height:0}
+.lt .spk{display:none}#listen .head{min-height:0}#listen .bar{flex-wrap:wrap;justify-content:center;gap:10px}#listen .btn{padding:12px 22px}
 </style></head><body>
 <div class="frame">
 <button class="mute" id="mute" aria-label="Background music on or off">🎵</button>
@@ -127,7 +127,7 @@ button.cloud{border:0;font-family:inherit;font-weight:900;color:var(--ink);curso
  <button class="btn r pm" id="pm">Play &amp; Match</button>
 </div>
 <div class="view" id="pmenu"><div class="head"><div class="cloud">Play &amp; Match</div></div><div class="wbtns"><button type="button" class="btn r" id="goLetter">Letter to Picture</button><button type="button" class="btn g" id="goListen">🔊 Listen &amp; Tap</button></div><div class="bar"><button type="button" class="btn g" id="pmHome">Home</button></div></div>
-<div class="view" id="listen"><div class="head"><div class="cloud lcloud" id="lt">Listen and find the picture</div></div><button type="button" class="bigspk" id="lSpk" aria-label="Hear the word">🔊</button><div class="prog" id="lprog" role="img"></div><div class="cards two lt" id="lcards"></div><div class="bar"><button type="button" class="btn g" id="lHome">Home</button><button type="button" class="btn r" id="lNext">Next →</button></div></div>
+<div class="view" id="listen"><div class="head"><div class="cloud lcloud" id="lt">Listen and find the picture</div></div><button type="button" class="bigspk" id="lSpk" aria-label="Hear the word">🔊</button><div class="prog" id="lprog" role="img"></div><div class="cards two lt" id="lcards"></div><div class="bar"><button type="button" class="btn g" id="lHome">Home</button><button type="button" class="btn r" id="lNext">Next →</button><button type="button" class="btn y" id="lLevel" style="display:none"></button></div></div>
 <div class="view" id="match"><div class="head"><div class="cloud" id="mbig"></div></div><p class="q" id="mq"></p><div class="prog" id="mprog"></div><div class="cards two" id="mcards"></div><div class="bar"><button class="btn g" id="mHome">Home</button><button class="btn r" id="mNext">Next →</button><button class="btn y" id="mLevel" style="display:none"></button></div></div>
 <div class="view" id="vtest"></div>
 <div class="view" id="learn">
@@ -181,7 +181,7 @@ function route(){stopAll();const l=location.hash.slice(1).toUpperCase();
  $("match").classList.remove("on");$("vtest").classList.remove("on");$("pmenu").classList.remove("on");$("listen").classList.remove("on");setTune(["MATCH","LETTER","LISTEN"].includes(l)?"play":"learn");if(l==="VOICE"){started=true;["welcome","home","learn","match"].forEach(v=>$(v).classList.remove("on"));vtest();$("vtest").classList.add("on");return}
  const hide=()=>["welcome","home","learn"].forEach(v=>$(v).classList.remove("on"));
  if(l==="MATCH"){started=true;hide();$("pmenu").classList.add("on");return}
- if(l==="LISTEN"){started=true;hide();$("listen").classList.add("on");startListen();return}
+ if(l==="LISTEN"){started=true;hide();$("listen").classList.add("on");TLV=0;startListen();return}
  if(l==="LETTER"){started=true;hide();$("match").classList.add("on");LV=0;startMatch();return}
  if(!DATA[l]){$("welcome").classList.toggle("on",!started);$("home").classList.toggle("on",started);$("learn").classList.remove("on");return}started=true;
  $("home").classList.remove("on");$("welcome").classList.remove("on");$("learn").classList.add("on");
@@ -225,23 +225,27 @@ $("mute").onclick=()=>{ac();musicOn=!musicOn;$("mute").textContent=musicOn?"🎵
 $("grid").addEventListener("click",pop);$("toHome").addEventListener("click",pop);$("next").addEventListener("click",pop);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopMusic();else if(musicOn&&started&&AC)startMusic()});
 /* ---- Listen & Tap: hear a word, tap the matching picture. Pool = letters below ---- */
-const LPOOL=["A","B","C"];let T={};
-function startListen(){const ws=LPOOL.flatMap(l=>DATA[l].map(d=>({d,l})));
- T={i:0,ok:false,end:false,q:sh(ws).slice(0,ROUNDS).map((x,i)=>{const o=ws.filter(y=>y.d!==x.d&&(i<2?y.l!==x.l:y.l===x.l));return{c:x.d,w:sh(o)[0].d,l:x.l}})};showL()}
-function ldots(n){$("lprog").innerHTML=Array.from({length:ROUNDS},(_,k)=>`<i class="${k<n?"on":""}"></i>`).join("");$("lprog").setAttribute("aria-label","Question "+Math.min(n+1,ROUNDS)+" of "+ROUNDS)}
+let TLV=0,T={};
+function startListen(){const ls=[...LEVELS[TLV]],cnt={};ls.forEach(l=>cnt[l]=0);
+ const tl=[...ls];while(tl.length<ROUNDS){const o=ls.filter(l=>cnt[l]+tl.filter(x=>x===l).length<3);tl.push(sh(o)[0])}
+ const used={};
+ T={i:0,ok:false,end:false,q:sh(tl).map((l,i)=>{const c=sh(DATA[l].filter(d=>!used[d.word]))[0];used[c.word]=1;
+  const pool=ls.flatMap(x=>DATA[x].filter(d=>d!==c&&(i<2?x!==l:x===l)));return{c,w:sh(pool)[0],l}})};showL()}
+function ldots(n){$("lprog").innerHTML='<span class="lv">Level '+(TLV+1)+'</span>'+Array.from({length:ROUNDS},(_,k)=>`<i class="${k<n?"on":""}"></i>`).join("");$("lprog").setAttribute("aria-label","Question "+Math.min(n+1,ROUNDS)+" of "+ROUNDS)}
 function showL(){stopAll();const q=T.q[T.i];T.ok=false;ldots(T.i);$("lt").textContent="Listen and find the picture";$("lSpk").style.display="";
  const c=$("lcards");c.className="cards two lt";c.innerHTML="";
  sh([q.c,q.w]).forEach(d=>{const s=document.createElement("div");s.className="slot";
   s.innerHTML=`<button type="button" class="card" aria-label="${d.word}"><span class="stage"><img alt="" src="${d.img}"></span></button><div class="say" role="status" aria-live="polite"><span class="sent"></span></div>`;
   const k=s.firstChild;k.onclick=()=>lpick(s,k,d,q);c.appendChild(s)});
- $("lNext").style.visibility="hidden";$("lNext").textContent="Next →";$("lNext").onclick=()=>{pop();T.i++;T.i<ROUNDS?showL():endListen()};
+ $("lLevel").style.display="none";$("lNext").style.visibility="hidden";$("lNext").textContent="Next →";$("lNext").onclick=()=>{pop();T.i++;T.i<ROUNDS?showL():endListen()};
  $("lHome").onclick=()=>{pop();location.hash=""};speak(q.c.say)}
 function lpick(s,k,d,q){if(musicOn&&!tm)startMusic();
  if(T.ok){if(d===q.c)play(k,d);return}
  if(d===q.c){T.ok=true;document.querySelectorAll("#lcards .slot").forEach(x=>x.classList.remove("bad"));k.classList.add("ok");s.classList.add("ok");s.querySelector(".sent").textContent=d.word;ldots(T.i+1);$("lNext").style.visibility="visible";play(k,d)}
  else{wrong();s.classList.add("bad");s.querySelector(".sent").textContent="Try again!";k.classList.remove("nope");void k.offsetWidth;k.classList.add("nope")}}
 function endListen(){stopAll();T.end=true;ldots(ROUNDS);$("lt").textContent="Great job!";$("lSpk").style.display="none";const c=$("lcards");c.className="end";c.innerHTML="⭐⭐⭐⭐⭐";
- $("lNext").style.visibility="visible";$("lNext").textContent="Play Again";$("lNext").onclick=()=>{pop();startListen()};speak("Great job!")}
+ $("lNext").style.visibility="visible";$("lNext").textContent="Play Again";$("lNext").onclick=()=>{pop();startListen()};
+ if(TLV<LEVELS.length-1){const b=$("lLevel");b.style.display="";b.textContent=LEVELS[TLV+1]+" →";b.onclick=()=>{pop();TLV++;startListen()}}speak("Great job!")}
 $("lSpk").onclick=()=>{if(T.q&&!T.end)speak(T.q[T.i].c.say)};
 $("goLetter").onclick=()=>{pop();location.hash="letter"};$("goListen").onclick=()=>{pop();location.hash="listen"};$("pmHome").onclick=()=>{pop();location.hash=""};
 function vtest(){const all=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)),cur=voice();
