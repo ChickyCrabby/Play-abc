@@ -61,8 +61,19 @@ body{margin:0;height:100%;background:var(--bg);font-family:"Nunito",ui-rounded,"
 @keyframes m-rocket{0%{transform:none}15%,25%{transform:translate(1.5%,3%)}20%,30%{transform:translate(-1.5%,3%)}65%{transform:translateY(-45%)}100%{transform:none}}
 @keyframes m-yoyo{0%{transform:translateY(-10%)}30%{transform:translateY(22%)}60%{transform:translateY(-10%)}100%{transform:none}}
 @keyframes m-fan{0%,100%{transform-origin:50% 100%;transform:none}25%{transform-origin:50% 100%;transform:rotate(-18deg)}50%{transform-origin:50% 100%;transform:rotate(18deg)}75%{transform-origin:50% 100%;transform:rotate(-12deg)}}
+.mute{position:absolute;top:10px;right:12px;z-index:5;width:48px;height:48px;border-radius:50%;border:0;background:linear-gradient(#ffeb94,var(--yel2));font-size:24px;box-shadow:0 4px 0 #d9ad32,inset 0 2px 0 #fff8;cursor:pointer;touch-action:manipulation}
+#welcome.on{justify-content:center;gap:4vmin}
+.wbear{display:flex;align-items:center;justify-content:center;gap:2vmin;animation:wob 2.4s ease-in-out infinite}
+.wbear svg{height:auto;width:min(30vw,170px)}
+.wc{font-size:clamp(32px,7.5vmin,64px);text-align:center;line-height:1.15;padding:18px 44px}
+.wc small{font-size:.62em;color:var(--ink)}.wc .p{color:var(--red)}.wc .a{color:var(--grn)}
+.start{font-size:clamp(30px,6vmin,48px);padding:16px 60px;animation:pulse 1.2s ease-in-out infinite}
+@keyframes wob{50%{transform:translateY(-12px) rotate(2deg)}}
+@keyframes pulse{50%{transform:scale(1.07)}}
 </style></head><body>
 <div class="frame">
+<button class="mute" id="mute" aria-label="music">🔊</button>
+<div class="view" id="welcome"><div class="wbear" id="wbear"></div><div class="cloud wc"><small>Welcome to</small><br><span class="p">Play</span> <span class="a">ABC</span></div><button class="btn r start" id="start">Start ▶</button></div>
 <div class="view" id="home">
  <div class="head">
   <svg width="86" height="80" viewBox="0 0 86 80"><circle cx="14" cy="16" r="12" fill="#a8683c"/><circle cx="72" cy="16" r="12" fill="#a8683c"/><circle cx="43" cy="44" r="34" fill="#b97845"/><ellipse cx="43" cy="56" rx="17" ry="13" fill="#f2d3a8"/><circle cx="31" cy="38" r="4" fill="#3b2412"/><circle cx="55" cy="38" r="4" fill="#3b2412"/><ellipse cx="43" cy="50" rx="6" ry="4.5" fill="#3b2412"/><path d="M36 60q7 7 14 0" stroke="#3b2412" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="22" cy="50" r="5" fill="#f58a7a" opacity=".6"/><circle cx="64" cy="50" r="5" fill="#f58a7a" opacity=".6"/></svg>
@@ -86,7 +97,19 @@ const L=Object.keys(RAW),$=id=>document.getElementById(id);
 const DATA={};L.forEach(l=>DATA[l]=RAW[l].split(",").map(s=>{const[w,m,f]=s.split(":");return{word:w,say:SAY[w]||w,motion:m,fx:f,img:IMGS[w.replace(/ /g,"-")]}}));
 let timers=[];
 function stopAll(){try{speechSynthesis.cancel()}catch(e){}timers.forEach(clearTimeout);timers=[];document.querySelectorAll(".stage img").forEach(i=>i.style.animation="none");document.querySelectorAll(".fx").forEach(e=>e.remove())}
-function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.8;u.pitch=1.1;const v=speechSynthesis.getVoices().filter(v=>v.lang.startsWith("en"));u.voice=v.find(v=>v.lang==="en-US")||v[0]||null;speechSynthesis.speak(u)}catch(e){}}
+/* ---- cute voice + music box (Web Audio, no files needed) ---- */
+let AC,mg,musicOn=true,started=false,tm=null,nt=0,st=0;
+function ac(){if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();mg=AC.createGain();mg.gain.value=.3;mg.connect(AC.destination)}if(AC.state==="suspended")AC.resume();return AC}
+function duck(d){if(mg)mg.gain.setTargetAtTime(d?.07:.3,AC.currentTime,.1)}
+function tone(f,t,d,ty,g){const o=AC.createOscillator(),e=AC.createGain();o.type=ty;o.frequency.value=f;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.01);e.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(e);e.connect(mg);o.start(t);o.stop(t+d+.05)}
+const MEL=[4,7,9,7,4,2,0,null,2,4,7,4,2,0,2,null,7,9,12,9,7,4,7,null,9,7,4,2,0,2,0,null],BASS=[-12,-5,-12,-7];
+function sched(){while(nt<AC.currentTime+.5){const n=MEL[st%32];if(n!=null){const f=523.25*2**(n/12);tone(f,nt,.55,"triangle",.5);tone(f*2,nt,.25,"sine",.12)}if(st%4===0)tone(261.63*2**(BASS[(st>>3)%4]/12),nt,.7,"sine",.3);nt+=.3;st++}}
+function startMusic(){ac();if(tm)return;nt=AC.currentTime+.1;tm=setInterval(sched,120)}
+function stopMusic(){clearInterval(tm);tm=null}
+function pop(){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),e=AC.createGain();o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(900,t+.08);e.gain.setValueAtTime(.2,t);e.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(e);e.connect(AC.destination);o.start(t);o.stop(t+.13)}
+const PREF=["Samantha","Karen","Tessa","Moira","Fiona","Aria","Jenny","Zira","Google US English","Female"];
+function voice(){const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));for(const p of PREF){const f=v.find(x=>x.name.includes(p));if(f)return f}return v.find(x=>x.lang==="en-US")||v[0]||null}
+function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.82;u.pitch=1.7;u.voice=voice();u.onstart=()=>duck(true);u.onend=u.onerror=()=>setTimeout(()=>{if(!speechSynthesis.speaking)duck(false)},80);speechSynthesis.speak(u)}catch(e){}}
 function play(card,d){stopAll();speak(d.say);const img=card.querySelector("img"),st=card.querySelector(".stage");void img.offsetWidth;img.style.animation=`m-${d.motion} 2s ease-in-out both`;
  if(d.fx)for(let i=0;i<5;i++){const s=document.createElement("span");s.className="fx";s.textContent=d.fx;s.style.left=(15+Math.random()*60)+"%";s.style.top=(30+Math.random()*40)+"%";s.style.animationDelay=(i*.18)+"s";st.appendChild(s)}
  timers.push(setTimeout(()=>{img.style.animation="none";st.querySelectorAll(".fx").forEach(e=>e.remove())},2100))}
@@ -94,12 +117,17 @@ $("grid").innerHTML=L.map(l=>`<button class="key" data-l="${l}">${l}</button>`).
 $("grid").onclick=e=>{const b=e.target.closest(".key");if(b)location.hash=b.dataset.l};
 $("toHome").onclick=()=>{location.hash=""};
 function route(){stopAll();const l=location.hash.slice(1).toUpperCase();
- if(!DATA[l]){$("home").classList.add("on");$("learn").classList.remove("on");return}
- $("home").classList.remove("on");$("learn").classList.add("on");
+ if(!DATA[l]){$("welcome").classList.toggle("on",!started);$("home").classList.toggle("on",started);$("learn").classList.remove("on");return}started=true;
+ $("home").classList.remove("on");$("welcome").classList.remove("on");$("learn").classList.add("on");
  $("big").innerHTML=`<b>${l}</b> <b style="color:var(--red)">${l.toLowerCase()}</b>`;
  const c=$("cards");c.innerHTML="";
  DATA[l].forEach(d=>{const k=document.createElement("div");k.className="card";k.innerHTML=`<div class="stage"><img alt="${d.word}" src="${d.img}"></div><div class="word">${d.word}</div>`;k.onclick=()=>play(k,d);c.appendChild(k)});
  const i=L.indexOf(l),n=L[i+1],b=$("next");
  b.textContent=n?`${n} ${n.toLowerCase()} →`:"🏠 Play ABC";b.onclick=()=>{location.hash=n||""}}
+$("wbear").innerHTML=[...document.querySelectorAll("#home .head svg")].map(s=>s.outerHTML).join("");
+$("start").onclick=()=>{ac();started=true;if(musicOn)startMusic();pop();route();speak("Welcome to Play ABC!")};
+$("mute").onclick=()=>{ac();musicOn=!musicOn;$("mute").textContent=musicOn?"🔊":"🔇";musicOn?startMusic():stopMusic()};
+$("grid").addEventListener("click",pop);$("toHome").addEventListener("click",pop);$("next").addEventListener("click",pop);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopMusic();else if(musicOn&&started&&AC)startMusic()});
 window.addEventListener("hashchange",route);route();
 </script></body></html>
